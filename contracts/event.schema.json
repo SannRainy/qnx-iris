@@ -1,0 +1,168 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "IRIS normalized SAT event v1",
+  "required": [
+    "schema_version",
+    "session_id",
+    "event_id",
+    "boot_id",
+    "seq",
+    "ts_ns",
+    "clock_domain",
+    "cpu",
+    "pid",
+    "tid",
+    "process_instance_id",
+    "thread_instance_id",
+    "type",
+    "correlation_id",
+    "payload",
+    "source",
+    "quality"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "session_id": {
+      "type": "string",
+      "pattern": "^incident-[A-Za-z0-9]{6}$"
+    },
+    "event_id": {
+      "type": "string"
+    },
+    "boot_id": {
+      "type": "null"
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "ts_ns": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "clock_domain": {
+      "const": "sat-cycles"
+    },
+    "cpu": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pid": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "tid": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "process_instance_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "thread_instance_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "type": {
+      "enum": [
+        "BUFFER",
+        "BUFFER_END",
+        "CLOCK",
+        "TRACE_GAP",
+        "PROCESS_CREATE",
+        "PROCESS_EXIT",
+        "THREAD_CREATE",
+        "THREAD_EXIT",
+        "THREAD_STATE",
+        "IPC_SEND",
+        "IPC_RECEIVE",
+        "IPC_REPLY",
+        "IPC_ERROR",
+        "IPC_PULSE",
+        "USER_MARKER"
+      ]
+    },
+    "correlation_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "payload": {
+      "type": "object",
+      "required": [
+        "state",
+        "native_key"
+      ],
+      "properties": {
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "native_key": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "minimum": 0
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "artifact_id",
+        "record_index",
+        "parser_version",
+        "native_header",
+        "low_cycles"
+      ],
+      "properties": {
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "record_index": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "parser_version": {
+          "const": 1
+        },
+        "native_header": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "low_cycles": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "quality": {
+      "enum": [
+        "observed",
+        "uncalibrated",
+        "gap"
+      ]
+    }
+  }
+}

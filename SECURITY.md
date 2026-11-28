@@ -1,6 +1,6 @@
 # Kebijakan keamanan IRIS
 
-Incident Reconstruction & Inspection System (IRIS) masih dalam tahap validasi platform. Nomor v0.2.0 merujuk pada spesifikasi pengembangan. Belum ada rilis yang dinyatakan mendapat pembaruan keamanan. [Status pengembangan](docs/CONTEXT.md)
+Incident Reconstruction & Inspection System (IRIS) sedang dikembangkan dan telah menguji recorder serta daemon analisis pada VM QNX. Nomor v0.2.0 merujuk pada spesifikasi pengembangan. Belum ada rilis yang dinyatakan mendapat pembaruan keamanan. [Status pengembangan](docs/CONTEXT.md)
 
 ## Melaporkan kerentanan
 

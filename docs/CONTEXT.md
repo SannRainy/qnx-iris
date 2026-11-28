@@ -1,6 +1,6 @@
 # Progres pengembangan IRIS
 
-**Snapshot 28 November 2026.** Kelayakan platform dan recorder telah diverifikasi pada guest QNX 8.0.0 x86_64. Tahap berikutnya adalah core dan daemon.
+**Snapshot 28 November 2026.** Kelayakan platform dan recorder telah diverifikasi pada guest QNX 8.0.0 x86_64. Core dan daemon telah melewati pengujian host dan guest. Tahap berikutnya adalah TUI dan CLI.
 
 | Bukti yang tersedia | Yang dapat disimpulkan |
 |---|---|
@@ -8,6 +8,21 @@
 | [tests/smoke/platform.c](../tests/smoke/platform.c) | Probe membaca OS, release, dan arsitektur melalui uname(). Kegagalan syscall menghasilkan exit code 1. |
 | [main-arm64](../lab/qnx/prebuilt/main-arm64) dan [main-x86](../lab/qnx/prebuilt/main-x86) | Inspeksi dengan file mengidentifikasi ELF 64-bit AArch64 dan x86-64 dengan interpreter /usr/lib/ldqnx-64.so.2. String compiler di main-x86 menyebut GCC 12.2.0 dan QNX8.0.0 build 1008. Kedua biner lama disimpan sebagai referensi. Pengujian guest menggunakan probe hasil build baru. |
 | [README](../README.md), [PRD](PRD.md), [arsitektur](ARCHITECTURE.md), [checklist](TASKS.md), [instruksi agen](../AGENTS.md), dan [contoh environment](../.env.example) | Dokumentasi kerja telah diturunkan dari spesifikasi. |
+
+## Verifikasi core dan daemon
+
+Implementasi mencakup parser SAT 2.01, kontrak v1, impor transaksional ke SQLite, rekonstruksi scheduling/IPC dan layanan lokal `iris.analysis`. Satu capture recorder v1 menjadi satu sesi analisis. Penanganan event terlambat dilakukan dalam batch sebelum publikasi. Marker korelasi eksplisit diperlukan untuk mengaitkan pertukaran IPC yang identitas native-nya tidak cukup. [Panduan operasi](runbooks/analysis.md)
+
+| Pengujian | Hasil |
+|---|---|
+| Build dan regresi | CMake membangun target Linux dan QNX x86_64 dengan SDP yang tercatat di bawah. CTest Linux lulus 4/4, termasuk recorder dan analysis-core. Uji core langsung di macOS arm64 juga lulus dengan AddressSanitizer dan UndefinedBehaviorSanitizer. Log build lokal di `build/qnx-validation/cmake-nT4qTB/build.log`. |
+| Fixture native | Guest mendekode 2.111 record dalam profil parser dari fixture platform. Kelima buffer dikenali dan 1.913 event state thread mempunyai timestamp terkalibrasi. Uji ini mendeteksi regresi ketika event BUFFER membuang kalibrasi TIME dari record sebelumnya. |
+| Capture crash ke SQLite | Child mati dengan SIGKILL. Insiden `incident-OQBjus` menghasilkan trace 39.837 byte, SHA-256 `190ae60412a3a6afec241ec636f789fac79d8955c69efecf79151605bcaddd3a`, dan 1.724 event ber-timestamp. Scan kedua setelah proses dimulai ulang tetap menghasilkan satu insiden. Pemeriksaan integritas SQLite melaporkan `ok`. |
+| Rekonstruksi | Pada capture crash, database memuat 435 interval CPU RUNNING dengan batas sumber, 9 observasi pulse dan 276 observasi IPC dengan korelasi belum lengkap. Uji sintetis memeriksa urutan event terlambat, penggunaan ulang PID/TID, edge dengan korelasi lengkap, ID ambigu, dan interval terbuka di batas gap. |
+| Impor dan recovery | Uji core pada host dan guest memeriksa checksum yang salah, symlink, konflik identitas, rollback setelah indeks event duplikat, dan pemulihan setelah penghentian paksa writer di tengah transaksi. |
+| IPC native | Klien dengan UID layanan membaca health. UID 65534 mendapat penolakan akses. Ketika daemon dijeda, klien menerima timeout setelah 1,06 detik. Permintaan berikutnya berhasil setelah daemon dilanjutkan. |
+
+Bukti guest lokal tersimpan di `build/qnx-validation/analysis-final-PLnoao/serial.log`. Database v1 menyimpan revisi untuk capture tersegel. Boot ID lintas capture, penyelarasan clock recorder dengan SAT, query IPC terpaginasikan untuk UI, dan benchmark satu juta event masih terbuka. [Pengujian core](../tests/analysis/core.cpp)
 
 ## Verifikasi recorder
 

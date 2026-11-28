@@ -1,0 +1,191 @@
+#include "../../src/core/database.hpp"
+#include "../../src/daemon/protocol.hpp"
+#include <algorithm>
+#include <cerrno>
+#include <csignal>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <sstream>
+#include <sys/wait.h>
+#include <unistd.h>
+
+using namespace iris::analysis;
+namespace {
+void expect(bool ok, const char *message) {
+    if (!ok) throw std::runtime_error(message);
+}
+template <class F> void rejects(F action) {
+    try {
+        action();
+    } catch (const std::exception &) {
+        return;
+    }
+    throw std::runtime_error("invalid input accepted");
+}
+void codec() {
+    using namespace iris::ipc;
+    auto wire = encode({1, 0x01020304, "{}"});
+    const unsigned char golden[] = {'I', 'R', 0, 1, 0, 1, 0, 0, 1, 2, 3, 4, 0, 0, 0, 2, '{', '}'};
+    expect(wire == std::string(reinterpret_cast<const char *>(golden), sizeof(golden)),
+           "wire compatibility");
+    expect(health_request(wire, true, "result").payload == "result", "health dispatch");
+    auto error = [&](const std::string &message, bool role, int code) {
+        try {
+            health_request(message, role, "");
+        } catch (const Error &e) {
+            expect(e.code == code, "wrong protocol error");
+            return;
+        }
+        throw std::runtime_error("invalid request accepted");
+    };
+    error(wire, false, EACCES);
+    error(wire.substr(0, 10), true, EINVAL);
+    error(wire + "x", true, EMSGSIZE);
+    auto future = wire;
+    future[3] = 2;
+    error(future, true, ENOTSUP);
+    error(encode({12, 1, "{}"}), true, ENOTSUP);
+    error(encode({1, 1, "{}x"}), true, EINVAL);
+    rejects([] { encode({1, 1, std::string(65537, 'x')}); });
+    expect(decode(encode({1, 9, std::string(65536, 'x')})).payload.size() == 65536, "maximum frame");
+}
+
+Event record(Number index, Number ns, std::string type, std::string state = {}) {
+    Event e;
+    e.index = index;
+    e.ns = ns;
+    e.type = std::move(type);
+    e.state = std::move(state);
+    e.pid = 42;
+    e.tid = 2;
+    return e;
+}
+Events fixture(const fs::path &path) {
+    std::ifstream in(path);
+    std::string data;
+    in >> data;
+    expect(data == "abc", "decoder did not receive verified bytes");
+    Events events{record(0, 20, "THREAD_STATE", "READY"),   record(1, 10, "THREAD_CREATE"),
+                  record(2, 21, "THREAD_STATE", "RUNNING"), record(3, 22, "TRACE_GAP"),
+                  record(4, 23, "THREAD_STATE", "READY"),   record(5, 24, "THREAD_EXIT"),
+                  record(6, 25, "THREAD_CREATE"),           record(7, 26, "PROCESS_EXIT"),
+                  record(8, 27, "PROCESS_CREATE"),          record(9, 28, "THREAD_CREATE")};
+    events[7].tid.reset();
+    events[8].tid.reset();
+    for (const char *kind :
+         {"IPC_SEND", "IPC_RECEIVE", "IPC_REPLY", "IPC_PULSE", "IPC_SEND", "IPC_SEND", "IPC_REPLY"}) {
+        auto e = record(events.size(), 30 + events.size(), kind);
+        e.correlation = events.size() < 13 ? "job-1" : "job-2";
+        events.push_back(e);
+    }
+    return events;
+}
+Events duplicate(const fs::path &p) {
+    auto e = fixture(p);
+    e.push_back(e.front());
+    return e;
+}
+Events crash(const fs::path &) {
+    kill(getpid(), SIGKILL);
+    _exit(42);
+}
+
+void storage(const fs::path &root) {
+    auto dir = root / "incident-abc123";
+    fs::create_directory(dir);
+    auto trace = dir / "trace.kev";
+    std::ofstream(trace) << "abc";
+    std::string manifest =
+        R"({"schema_version":1,"incident_id":"incident-abc123","trace":"trace.kev","bytes":3,"sha256":"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad","capture_mode":"ring","clock_domain":"target-monotonic","armed_ns":"1","trigger_ns":"2","stop_requested_ns":"3","previous_stop_requested_ns":null,"actual_pretrigger_ns":null,"pre_trigger_seconds_target":30,"drop_markers":0,"missed_triggers_total":0,"manual_signals":1,"child_exit":null})";
+    auto meta = dir / "manifest.json";
+    std::ofstream(meta) << manifest;
+    auto db = root / "db";
+    {
+        Store store(db);
+        rejects([&] { store.import(dir, duplicate); });
+        expect(store.health().find("\"incidents\":0") != std::string::npos,
+               "partial incident persisted");
+    }
+    auto child = fork();
+    if (child == -1) throw std::runtime_error("fork failed");
+    if (!child) {
+        Store interrupted(db);
+        interrupted.import(dir, crash);
+        _exit(42);
+    }
+    int status = 0;
+    expect(waitpid(child, &status, 0) == child && WIFSIGNALED(status) && WTERMSIG(status) == SIGKILL,
+           "writer interruption");
+    {
+        Store store(db);
+        expect(store.import(dir, fixture), "first import after restart");
+        std::ostringstream out;
+        store.write_events("incident-abc123", out);
+        expect(out.str().find("\"ts_ns\":\"20\"") != std::string::npos, "integer precision on wire");
+        expect(out.str().find("\"record_index\":0") != std::string::npos, "missing provenance");
+    }
+    Store reopened(db);
+    expect(!reopened.import(dir, fixture), "duplicate import after restart");
+    std::ofstream(meta) << manifest << "\n";
+    rejects([&] { reopened.import(dir, fixture); });
+    std::ofstream(meta) << manifest;
+    std::ofstream(trace) << "xyz";
+    rejects([&] { reopened.import(dir, fixture); });
+    fs::rename(trace, root / "other");
+    fs::create_symlink(root / "other", trace);
+    rejects([&] { reopened.import(dir, fixture); });
+    Database inspect(db, SQLITE_OPEN_READONLY);
+    auto n = [&](const char *sql) {
+        Statement q(inspect, sql);
+        q.row();
+        return q.number(0);
+    };
+    expect(n("SELECT count(*) FROM events") == 17, "unexpected stored records");
+    expect(n("SELECT count(*) FROM evidence WHERE value='matched'") == 2, "explicit IPC correlation");
+    expect(n("SELECT count(*) FROM evidence WHERE value='ambiguous'") == 3, "duplicate correlation");
+    expect(n("SELECT count(*) FROM evidence WHERE value='pulse'") == 1, "one-way pulse");
+    expect(n("SELECT count(*) FROM evidence WHERE source=2 AND value='UNKNOWN' AND endpoint IS NULL") >=
+               1,
+           "running across gap");
+    expect(n("SELECT count(*) FROM events WHERE record_index IN (0,2) AND thread_instance=1") == 2,
+           "late create");
+    expect(n("SELECT count(DISTINCT thread_instance) FROM events WHERE record_index IN (0,4,6,9)") == 4,
+           "TID reuse across gap and lifecycles");
+    expect(n("SELECT count(DISTINCT process_instance) FROM events WHERE record_index IN (6,9)") == 2,
+           "PID reuse");
+}
+} // namespace
+int main(int argc, char **argv) try {
+    if (argc == 2) {
+        auto events = decode_native(argv[1]);
+        unsigned buffers = 0, threads = 0;
+        for (const auto &e : events) {
+            if (e.type == "BUFFER") ++buffers;
+            if (e.type == "THREAD_STATE") {
+                expect(e.ns.has_value(), "missing native thread timestamp");
+                ++threads;
+            }
+        }
+        expect(buffers == 5 && threads > 0, "platform-smoke native fixture mismatch");
+        std::cout << "platform-smoke records=" << events.size() << " buffers=" << buffers
+                  << " calibrated_thread_events=" << threads << '\n';
+    }
+    auto root = std::getenv("TMPDIR");
+    std::string path = (fs::path(root ? root : "/tmp") / "iris-core-test-XXXXXX").string();
+    expect(mkdtemp(path.data()) != nullptr, "test directory");
+    struct Cleanup {
+        fs::path p;
+        ~Cleanup() { fs::remove_all(p); }
+    } cleanup{path};
+    codec();
+    expect(nanoseconds(999000000, 999000000) == 1000000000, "SAT calibration");
+    rejects([] { nanoseconds(1, 0); });
+    rejects([] { nanoseconds(UINT64_MAX, 1); });
+    storage(path);
+    std::cout << "analysis core, storage recovery and protocol passed\n";
+    return 0;
+} catch (const std::exception &e) {
+    std::cerr << e.what() << '\n';
+    return 1;
+}

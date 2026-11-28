@@ -2,7 +2,7 @@
 
 IRIS dirancang untuk membantu engineer QNX menjawab apa yang terjadi sesaat sebelum sebuah proses gagal. Recorder menyimpan trace kernel di sekitar insiden. Dari terminal, engineer dapat memilih insiden, mengikuti perubahan state thread dan pertukaran IPC, lalu memeriksa rekaman asli yang mendukung setiap temuan.
 
-**Status proyek.** Spesifikasi v0.2.0 menargetkan QNX SDP 8.0 pada QEMU x86_64. Guest QNX 8.0.0 telah menjalankan probe platform, SQLite, IPC, dan ncurses. Capture native berhasil dibaca kembali oleh libtraceparser dan traceprinter. Recorder lokal tersedia untuk capture ring, trigger manual/crash, dan penyegelan bukti. Daemon analisis, TUI, dan CLI masih dalam roadmap. [Progres pengembangan](docs/CONTEXT.md)
+**Status proyek.** Spesifikasi v0.2.0 menargetkan QNX SDP 8.0 pada QEMU x86_64. Guest QNX 8.0.0 telah menjalankan probe platform, SQLite, IPC, dan ncurses. Capture native berhasil dibaca kembali oleh libtraceparser dan traceprinter. Recorder lokal tersedia untuk capture ring, trigger manual/crash, dan penyegelan bukti. Daemon analisis mengimpor insiden ke SQLite dan menyediakan health melalui IPC lokal. Parser mengekspor event beserta provenance ke NDJSON. TUI dan CLI operator berada di tahap berikutnya. [Progres pengembangan](docs/CONTEXT.md)
 
 ## Menyiapkan lingkungan QNX
 
@@ -22,9 +22,9 @@ mkqnximage --help
 
 Gunakan `iris-recorder` pada target QNX untuk mengawasi workload atau mengambil capture manual. Setiap insiden menyimpan trace SAT dan manifest berisi checksum, waktu trigger, dan kualitas capture. [Panduan operasi recorder](docs/runbooks/recorder.md)
 
-## Alur analisis yang direncanakan
+## Analisis insiden
 
-Recorder merekam ke ring buffer dan menyegel artifact saat ada trigger. Daemon mengimpor artifact ke penyimpanan lokal dan merekonstruksi timeline. Operator akan menggunakan `iris` untuk inspeksi interaktif, `irisctl` untuk otomasi, atau `iris --offline incident.iris` untuk membuka bundle. Analisis dasar berjalan lokal tanpa layanan eksternal.
+Pada guest, jalankan `iris-analyzerd --data-dir /data/iris-state --once` untuk mengimpor insiden dari `/data/iris-state/spool`. Gunakan `--spool DIR` jika recorder memakai direktori lain. Untuk mode layanan, hilangkan `--once` dan periksa status dengan `iris-analyzerd --health`. Hasil rekonstruksi scheduling dan IPC tersimpan di SQLite. [Panduan analisis](docs/runbooks/analysis.md)
 
 ## Struktur proyek
 
@@ -32,6 +32,8 @@ Recorder merekam ke ring buffer dan menyegel artifact saat ada trigger. Daemon m
 |---|---|
 | `docs/` | Spesifikasi, arsitektur, checklist, dan progres pengembangan |
 | `cmake/` | Toolchain cross-build QNX x86_64 |
+| `src/core/`, `src/parser/`, `src/daemon/` | Rekonstruksi, penyimpanan SQLite, adapter libtraceparser, dan layanan IPC analisis |
+| `contracts/` | Schema manifest dan event, serta kontrak IPC v1 |
 | `src/recorder/` | Recorder dan worker ekspor artifact |
 | `config/recorder.json` | Konfigurasi recorder pada target |
 | `tests/smoke/` | Smoke test platform, SQLite, ncurses, IPC, dan parser trace |

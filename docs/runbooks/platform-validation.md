@@ -13,7 +13,7 @@ ctest --test-dir build/host --output-on-failure
 ./build/host/iris-terminal-smoke
 ```
 
-CTest menjalankan probe platform, SQLite, dan uji lifecycle recorder jika Python 3 tersedia. Jalankan probe ncurses dari terminal agar terminfo dan pemulihan layar ikut diuji. Untuk mengulang pengukuran host ketika CMake belum tersedia, kompilasi langsung ke direktori sementara.
+CTest menjalankan probe platform, SQLite, uji core analisis, dan uji lifecycle recorder jika Python 3 tersedia. Jalankan probe ncurses dari terminal agar terminfo dan pemulihan layar ikut diuji. Untuk mengulang pengukuran host ketika CMake belum tersedia, kompilasi langsung ke direktori sementara.
 
 ```sh
 probe_dir=$(mktemp -d)
@@ -32,7 +32,7 @@ docker run --rm --pull=never -v "$PWD":/workspace -v qnx-home:/root -w /workspac
 
 Gunakan Docker context yang menyimpan image lokal `qnx-host`. Jika Docker melaporkan image tidak ditemukan, periksa `docker context show` dan `docker image ls qnx-host` dari terminal yang sebelumnya berhasil. Flag `--pull=never` mempertahankan penggunaan image lokal.
 
-Skrip memakai environment SDP aktif atau mencari `qnxsdp-env.sh` di `/root`, `/opt`, dan `/usr/local`. Jika ada beberapa instalasi, tambahkan path skrip yang dipilih sebagai argumen. Log setiap percobaan tersimpan di `build/qnx-validation/`. Sesudah build berhasil, log memuat SHA-256 untuk recorder, lima probe, dan satu workload. Bila utilitas `file` tersedia di container, skrip juga memverifikasi format ELF serta interpreter. Jika utilitas itu hanya tersedia di host, jalankan `file` pada semua executable dari direktori output. Salin executable dari direktori yang dilaporkan ke VM. Versi patch SDP tetap perlu dicatat dari inventaris paket.
+Skrip memakai environment SDP aktif atau mencari `qnxsdp-env.sh` di `/root`, `/opt`, dan `/usr/local`. Jika ada beberapa instalasi, tambahkan path skrip yang dipilih sebagai argumen. Log setiap percobaan tersimpan di `build/qnx-validation/`. Sesudah build berhasil, log memuat SHA-256 untuk recorder, daemon analisis, parser, lima probe, dan satu workload. Bila utilitas `file` tersedia di container, skrip juga memverifikasi format ELF serta interpreter. Jika utilitas itu hanya tersedia di host, jalankan `file` pada semua executable dari direktori output. Salin executable dari direktori yang dilaporkan ke VM. Versi patch SDP tetap perlu dicatat dari inventaris paket.
 
 Jika CMake tersedia, hasil build ada di `build/qnx/`. Jika CMake belum terpasang, skrip memakai driver QNX untuk membangun di `build/qnx-direct/`. Jalur langsung ini menguji compiler, header, dan library target. Pengujian integrasi CMake dicatat tersendiri.
 

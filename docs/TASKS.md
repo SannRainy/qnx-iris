@@ -22,10 +22,10 @@ Setiap centang membutuhkan bukti yang dapat diperiksa. Catat hasil dan lingkunga
 
 ## Core dan daemon
 
-- [ ] Versikan kontrak event, insiden, dan IPC. Uji validasi pesan, otorisasi, timeout, dan kompatibilitas codec.
-- [ ] Normalisasi clock, sequence, provenance, dan instance PID/TID. Uji event terlambat dan ID yang dipakai ulang.
-- [ ] Implementasikan migrasi SQLite, ingestion idempotent, deteksi konflik, serta recovery setelah restart.
-- [ ] Rekonstruksi scheduling dan IPC. Verifikasi pasangan ambigu, pulse, UNKNOWN, dan gap dengan fixture.
+- [x] Versikan kontrak event, insiden, dan IPC. Uji validasi pesan, otorisasi, timeout, dan kompatibilitas codec.
+- [x] Normalisasi clock, sequence, provenance, dan instance PID/TID. Uji event terlambat dan ID yang dipakai ulang.
+- [x] Implementasikan migrasi SQLite, ingestion idempotent, deteksi konflik, serta recovery setelah restart.
+- [x] Rekonstruksi scheduling dan IPC. Verifikasi pasangan ambigu, pulse, UNKNOWN, dan gap dengan fixture.
 
 ## TUI dan CLI
 

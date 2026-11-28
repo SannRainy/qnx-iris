@@ -1,0 +1,134 @@
+#include "analysis.hpp"
+#include <algorithm>
+#include <limits>
+#include <map>
+#include <set>
+#include <stdexcept>
+
+namespace iris::analysis {
+Number nanoseconds(std::uint64_t cycles, std::uint64_t hz) {
+    if (!hz) throw std::runtime_error("missing trace clock calibration");
+    auto result = static_cast<__uint128_t>(cycles) * 1000000000 / hz;
+    if (result > std::numeric_limits<Number>::max()) throw std::runtime_error("trace clock overflow");
+    return static_cast<Number>(result);
+}
+
+namespace {
+struct Thread {
+    Number instance;
+    const Event *state = nullptr;
+};
+
+void segment(const Events &events, std::vector<size_t> &order, Timeline &result) {
+    std::stable_sort(order.begin(), order.end(), [&](auto a, auto b) {
+        return std::tie(events[a].ns, events[a].index) < std::tie(events[b].ns, events[b].index);
+    });
+    std::map<Number, Number> processes;
+    std::map<std::pair<Number, Number>, Thread> threads;
+    std::map<std::string, std::vector<const Event *>> messages;
+    std::map<unsigned, Thread *> running;
+    auto finish = [&](Thread &t, const Event *next) {
+        if (!t.state) return;
+        const auto &before = *t.state;
+        // The last state alone supplies no end boundary. Equal times on different
+        // CPUs also cannot establish ordering.
+        bool known = next && before.ns < next->ns;
+        result.findings.push_back({before.index, next ? Maybe(next->index) : Maybe{}, "schedule",
+                                   known ? before.state : "UNKNOWN"});
+        if (before.state == "RUNNING") {
+            result.findings.push_back({before.index, next ? Maybe(next->index) : Maybe{}, "cpu",
+                                       known ? "RUNNING" : "UNKNOWN"});
+            running.erase(before.cpu);
+        }
+        t.state = nullptr;
+    };
+    for (auto pos : order) {
+        const auto &e = events[pos];
+        if (e.type == "IPC_PULSE")
+            result.findings.push_back({e.index, {}, "ipc", "pulse"});
+        else if (e.type.rfind("IPC_", 0) == 0) {
+            if (e.correlation.empty())
+                result.findings.push_back({e.index, {}, "ipc", "incomplete"});
+            else
+                messages[e.correlation].push_back(&e);
+        }
+        if (!e.pid) continue;
+        const Number pid = *e.pid;
+        if (e.type == "PROCESS_CREATE" || e.type == "PROCESS_EXIT") {
+            for (auto it = threads.lower_bound({pid, -1});
+                 it != threads.end() && it->first.first == pid;) {
+                finish(it->second, e.type == "PROCESS_EXIT" ? &e : nullptr);
+                it = threads.erase(it);
+            }
+            if (e.type == "PROCESS_CREATE") processes.erase(pid);
+        }
+        auto proc = processes.emplace(pid, e.index).first;
+        result.instances[pos].process = proc->second;
+        if (e.type == "PROCESS_EXIT") processes.erase(proc);
+        if (!e.tid) continue;
+        auto key = std::make_pair(pid, *e.tid);
+        auto it = threads.find(key);
+        if (e.type == "THREAD_CREATE" && it != threads.end()) {
+            finish(it->second, nullptr);
+            threads.erase(it);
+        }
+        auto &t = threads.emplace(key, Thread{e.index}).first->second;
+        result.instances[pos].thread = t.instance;
+        if (e.type == "THREAD_STATE" || e.type == "THREAD_EXIT") {
+            if (!t.state && e.type == "THREAD_STATE")
+                result.findings.push_back({e.index, {}, "schedule_start", "UNKNOWN"});
+            finish(t, &e);
+            if (e.type == "THREAD_EXIT")
+                threads.erase(key);
+            else {
+                if (e.state == "RUNNING") {
+                    auto previous = running.find(e.cpu);
+                    if (previous != running.end()) finish(*previous->second, &e);
+                    running[e.cpu] = &t;
+                }
+                t.state = &e;
+            }
+        }
+    }
+    for (auto &item : threads)
+        finish(item.second, nullptr);
+    for (const auto &item : messages) {
+        const auto &group = item.second;
+        std::set<std::string> kinds;
+        for (auto *e : group)
+            kinds.insert(e->type);
+        bool matched = group.size() == 3 && group[0]->type == "IPC_SEND" &&
+                       group[1]->type == "IPC_RECEIVE" && group[2]->type == "IPC_REPLY" &&
+                       group[0]->ns < group[1]->ns && group[1]->ns < group[2]->ns;
+        if (matched) {
+            result.findings.push_back({group[0]->index, group[1]->index, "ipc_request", "matched"});
+            result.findings.push_back({group[1]->index, group[2]->index, "ipc_reply", "matched"});
+        } else {
+            for (auto *e : group)
+                result.findings.push_back(
+                    {e->index, {}, "ipc", kinds.size() < group.size() ? "ambiguous" : "incomplete"});
+        }
+    }
+    order.clear();
+}
+} // namespace
+
+Timeline reconstruct(const Events &events) {
+    Timeline result;
+    result.instances.resize(events.size());
+    std::vector<size_t> order;
+    // Split at source gaps before sorting. Late callbacks can reorder observations
+    // within a continuous segment, never bridge missing evidence.
+    for (size_t i = 0; i < events.size(); ++i) {
+        const auto &e = events[i];
+        if (e.type == "BUFFER" || e.type == "BUFFER_END" || e.type == "CLOCK") continue;
+        if (e.type == "TRACE_GAP" || !e.ns) {
+            segment(events, order, result);
+            result.findings.push_back({e.index, {}, "coverage", "UNKNOWN"});
+        } else
+            order.push_back(i);
+    }
+    segment(events, order, result);
+    return result;
+}
+} // namespace iris::analysis

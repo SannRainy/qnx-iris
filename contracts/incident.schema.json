@@ -1,0 +1,129 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "title": "IRIS sealed incident v1",
+  "required": [
+    "schema_version",
+    "incident_id",
+    "trace",
+    "bytes",
+    "sha256",
+    "capture_mode",
+    "clock_domain",
+    "armed_ns",
+    "trigger_ns",
+    "stop_requested_ns",
+    "previous_stop_requested_ns",
+    "pre_trigger_seconds_target",
+    "actual_pretrigger_ns",
+    "drop_markers",
+    "missed_triggers_total",
+    "manual_signals",
+    "child_exit"
+  ],
+  "properties": {
+    "schema_version": {
+      "const": 1
+    },
+    "incident_id": {
+      "type": "string",
+      "pattern": "^incident-[A-Za-z0-9]{6}$"
+    },
+    "trace": {
+      "const": "trace.kev"
+    },
+    "bytes": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 4194304
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "capture_mode": {
+      "const": "ring"
+    },
+    "clock_domain": {
+      "const": "target-monotonic"
+    },
+    "armed_ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "trigger_ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "stop_requested_ns": {
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "previous_stop_requested_ns": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "pre_trigger_seconds_target": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "actual_pretrigger_ns": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "pattern": "^(0|[1-9][0-9]*)$"
+    },
+    "drop_markers": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "missed_triggers_total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "manual_signals": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "child_exit": {
+      "anyOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "pid",
+            "wait_status",
+            "signal"
+          ],
+          "properties": {
+            "kind": {
+              "const": "abnormal_exit"
+            },
+            "pid": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "wait_status": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "signal": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      ]
+    }
+  }
+}

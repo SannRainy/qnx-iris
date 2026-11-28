@@ -1,0 +1,19 @@
+{
+  "artifact": "platform-smoke.kev",
+  "sha256": "52188839ddc8625cb5e6625228f5101687a57eacbe34a98f04b2694c678f7498",
+  "size_bytes": 66553,
+  "target": "QNX 8.0.0 x86_64",
+  "target_build": "2026/10/30-09:10:05EDT",
+  "emulator": "QEMU 11.1.3, TCG, pc, CPU max",
+  "vcpus": 2,
+  "ram_mib": 1024,
+  "kernel": "procnto-smp-instr",
+  "ifs_sha256": "ec8cbbfad09c3011f6a067ed5cd921649a7a6eef4518fefba2e689110b28ce97",
+  "disk_sha256": "36e96bb081272ae82e172379c9c26a4c1934bc36b5074bd7858452bd701b35ec",
+  "capture_command": "tracelogger -s 1 -S 1M -v -f fixture.kev",
+  "trace_format": "2.01",
+  "clock_cycles_per_sec": 999000000,
+  "traceprinter_version": "1.02",
+  "traceparser_version": "1.02",
+  "expected_controlbuffer_events": 5
+}

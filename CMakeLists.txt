@@ -1,0 +1,42 @@
+cmake_minimum_required(VERSION 3.20)
+project(IRIS VERSION 0.2.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+option(IRIS_BUILD_TESTS "Register native smoke tests with CTest" ON)
+
+if(CMAKE_SYSTEM_NAME STREQUAL "QNX")
+    set(platform qnx)
+    add_compile_definitions(_QNX_SOURCE)
+else()
+    set(platform posix)
+endif()
+set(IRIS_PLATFORM "${platform}" CACHE STRING "Build platform (posix or qnx)")
+if(NOT IRIS_PLATFORM STREQUAL platform)
+    message(FATAL_ERROR "IRIS_PLATFORM must match the toolchain platform: ${platform}")
+endif()
+
+add_executable(iris-platform tests/smoke/platform.c)
+add_executable(iris-pipe-baseline workloads/baseline/pipe.cpp)
+
+find_package(SQLite3 REQUIRED)
+add_executable(iris-sqlite-smoke tests/smoke/sqlite.cpp)
+target_link_libraries(iris-sqlite-smoke PRIVATE SQLite::SQLite3)
+
+set(CURSES_NEED_NCURSES TRUE)
+find_package(Curses REQUIRED)
+add_executable(iris-terminal-smoke tests/smoke/terminal.cpp)
+target_include_directories(iris-terminal-smoke PRIVATE ${CURSES_INCLUDE_DIRS})
+target_link_libraries(iris-terminal-smoke PRIVATE ${CURSES_LIBRARIES})
+
+if(IRIS_PLATFORM STREQUAL "qnx")
+    add_executable(iris-ipc-smoke tests/smoke/ipc.cpp)
+    add_executable(iris-trace-smoke tests/smoke/trace.c)
+    target_link_libraries(iris-trace-smoke PRIVATE traceparser)
+endif()
+
+if(IRIS_BUILD_TESTS AND NOT CMAKE_CROSSCOMPILING)
+    enable_testing()
+    add_test(NAME platform COMMAND iris-platform)
+    add_test(NAME sqlite COMMAND iris-sqlite-smoke)
+endif()

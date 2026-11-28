@@ -1,0 +1,56 @@
+# Progres pengembangan IRIS
+
+**Snapshot 28 November 2026.** Checklist kelayakan platform selesai. Guest QNX 8.0.0 x86_64 berhasil boot. Probe platform, SQLite, IPC, terminal, serta capture dan parsing trace berhasil dijalankan di VM.
+
+| Bukti yang tersedia | Yang dapat disimpulkan |
+|---|---|
+| [development.md](development.md) | Memuat usulan requirement, kontrak data dan IPC, budget, dan roadmap. |
+| [tests/smoke/platform.c](../tests/smoke/platform.c) | Probe membaca OS, release, dan arsitektur melalui uname(). Kegagalan syscall menghasilkan exit code 1. |
+| [main-arm64](../lab/qnx/prebuilt/main-arm64) dan [main-x86](../lab/qnx/prebuilt/main-x86) | Inspeksi dengan file mengidentifikasi ELF 64-bit AArch64 dan x86-64 dengan interpreter /usr/lib/ldqnx-64.so.2. String compiler di main-x86 menyebut GCC 12.2.0 dan QNX8.0.0 build 1008. Kedua biner lama disimpan sebagai referensi. Pengujian guest menggunakan probe hasil build baru. |
+| [README](../README.md), [PRD](PRD.md), [arsitektur](ARCHITECTURE.md), [checklist](TASKS.md), [instruksi agen](../AGENTS.md), dan [contoh environment](../.env.example) | Dokumentasi kerja telah diturunkan dari spesifikasi. |
+
+## Hasil pengujian host
+
+Apple Clang 21.0.0 mengompilasi probe secara langsung pada Darwin arm64. Berikut hasil eksekusinya.
+
+| Probe | Hasil |
+|---|---|
+| Platform | OS Darwin, release 27.2.0, arsitektur arm64 |
+| SQLite | Library 3.54.0 berhasil membuat tabel, menulis, dan membaca nilai 42 di database memori |
+| ncurses | Dengan PTY dan TERM=xterm, render teks dan pemulihan terminal berhasil |
+
+QEMU emulator x86_64 11.1.3 tersedia. Environment SDP aktif tersedia di container Linux. Image guest dibangun di luar repo dengan mkqnximage. QNX Software Center tersedia. Socket Docker hanya dapat diakses dari terminal pengguna. CMake 3.28.3 pada container Linux berhasil membangun target host dan keenam executable QNX. CTest pada host lulus 2/2 (platform dan SQLite). Log lokal berada di `build/qnx-validation/cmake-KhiWFH/build.log`.
+
+Workload [pipe POSIX](../workloads/baseline/pipe.cpp) berhasil diuji dengan Clang pada Darwin arm64. Lima eksekusi masing-masing memakai 100 iterasi pemanasan dan 10.000 sampel terukur. P99 per eksekusi tercatat 1417, 1166, 834, 709, dan 625 ns. Hasil JSON lokal tersimpan di `build/host-direct/pipe-80e2kpvv.json`. Hasil pengukuran di guest tercatat di bawah.
+
+## Hasil pengujian QNX
+
+Guest menggunakan kernel `procnto-smp-instr`, QEMU 11.1.3 dengan emulasi TCG, dua vCPU, 1024 MiB RAM, console serial, dan jaringan dinonaktifkan. `uname -a` melaporkan QNX 8.0.0, build `2026/10/30-09:10:05EDT`, mesin x86pc dan arsitektur x86_64.
+
+| Pemeriksaan | Bukti penerimaan |
+|---|---|
+| Runtime | Pada image dengan dependensi ICU, SQLite 3.50.4 berhasil menulis dan membaca kembali nilai 42. IPC send/receive/reply dan ncurses render/restore berhasil. Keempat probe termasuk identitas platform keluar dengan kode 0. Log lokal di `build/qnx-validation/guest-FSXa8B/serial.log`. |
+| SAT | Capture asli sebesar 66.553 byte menghasilkan lima event CONTROLBUFFER. Probe libtraceparser dan traceprinter 1.02 membacanya. SHA-256 hasil ekspor cocok dengan nilai yang dihitung dalam guest. [Fixture](../tests/fixtures/qnx-x86_64/platform-smoke.kev) dan [metadata](../tests/fixtures/qnx-x86_64/platform-smoke.json) tersedia untuk pengujian ulang. |
+| Overhead | Lima pasangan pengukuran pipe, masing-masing 100 iterasi pemanasan dan 10.000 sampel. Perubahan p99 berurutan −36,5%, −51,1%, +36,5%, +32,8%, dan +28,6%. Median perubahan berpasangan +28,6%. Data per pasangan ada di `build/qnx-validation/guest-kwMfpr/measurements.json`. |
+
+Setiap run tracing berdurasi nominal 4 detik, dengan workload dijalankan saat collector aktif. Traceprinter mendekode 449.841–452.418 event per run (sekitar 112–113 ribu event/detik). Sebanyak 548–551 penanda buffer per run cocok dengan laporan collector, tanpa diskontinuitas sequence yang teramati per CPU. Angka ini mengukur capture di emulator. Budget overhead recorder pada hardware masih memerlukan pengujian terpisah.
+
+## Lingkungan build
+
+Pengguna memberikan perintah untuk membuka host build Docker dari root repo. Image bernama `qnx-host`, volume `qnx-home` dipasang di `/root`, dan repo dipasang di `/workspace`. Log build dari terminal pengguna mengonfirmasi image Linux amd64, skrip `/root/qnx800/qnxsdp-env.sh`, sysroot `/root/qnx800/target/qnx`, dan compiler GCC 12.2.0 dengan target default `gcc_ntox86_64`. QNX Software Center mencatat baseline `com.qnx.qnx800/8.0.0.00141T202311271501L`, GCC `12.2.0.01008T202610011452L`, dan microkernel core `2.8.0.00047T202610300907L`. Daftar versi per paket tersimpan di `build/qnx-validation/cmake-KhiWFH/packages.txt`. Inventaris VM awal tersimpan di `build/qnx-validation/vm-inventory-ZiODBf`.
+
+```sh
+docker run --rm --pull=never -it -v qnx-home:/root -v "$PWD":/workspace -w /workspace qnx-host bash
+```
+
+Percobaan `build/qnx-validation/build-ee7TQJ` menghasilkan `iris-platform` dan `iris-sqlite-smoke`. Keduanya terverifikasi ELF x86-64 dengan interpreter `/usr/lib/ldqnx-64.so.2`. Kompilasi terminal berhenti pada deklarasi `isatty()`. Konfigurasi build kini mendefinisikan `_QNX_SOURCE` untuk mengekspos fungsi POSIX dan native QNX saat menggunakan C++17.
+
+Build ulang pada log `build/qnx-validation/build-qyLPuN` berhasil untuk kelima probe dan workload baseline. Pemeriksaan independen di workspace mencocokkan keenam SHA-256 dengan log serta memverifikasi setiap ELF x86-64 memakai interpreter `/usr/lib/ldqnx-64.so.2`. Eksekusi probe di guest tercatat pada tabel hasil pengujian QNX.
+
+Skrip [build probe QNX](../lab/qnx/build-probes.sh) menulis log lintas sesi ke volume workspace di `build/qnx-validation/`. Jalankan [panduan validasi platform](runbooks/platform-validation.md) di host build yang memiliki CMake dan SDP 8.0 x86_64. Image pertama berhasil boot tetapi probe SQLite membutuhkan ICU. Skrip image kini menyertakan dependensi ELF secara rekursif, termasuk tiga library ICU 67 yang terverifikasi pada image kedua.
+
+## Keputusan terbuka
+
+- Tentukan lokasi deployment parser untuk produksi. Kompatibilitas libtraceparser sudah diverifikasi pada guest QNX x86_64.
+- Pilih hardware akhir, workload benchmark, dan ambang penerimaan real-time bersama pemilik workload.
+- Tetapkan kebijakan otorisasi IPC dan retention produksi. Pilihan provider LLM dapat menunggu pengembangan adapter AI.

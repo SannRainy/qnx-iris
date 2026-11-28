@@ -38,6 +38,7 @@ build_probes() {
         mkdir -p "$out"
         echo "CMake unavailable. Compiling directly with the QNX drivers."
         local cpp_flags=(-Vgcc_ntox86_64 -std=c++17 -D_QNX_SOURCE)
+        q++ "${cpp_flags[@]}" src/recorder/main.cpp src/recorder/options.cpp src/recorder/spool.cpp -lcrypto -ltraceparser -ljson -o "$out/iris-recorder"
         qcc -Vgcc_ntox86_64 tests/smoke/platform.c -o "$out/iris-platform"
         q++ "${cpp_flags[@]}" tests/smoke/sqlite.cpp -lsqlite3 -o "$out/iris-sqlite-smoke"
         q++ "${cpp_flags[@]}" tests/smoke/terminal.cpp -lncurses -o "$out/iris-terminal-smoke"
@@ -46,7 +47,7 @@ build_probes() {
         q++ "${cpp_flags[@]}" workloads/baseline/pipe.cpp -o "$out/iris-pipe-baseline"
     fi
     local name binary description
-    for name in platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
+    for name in recorder platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
         binary="$out/iris-$name"
         if command -v file >/dev/null; then
             description=$(file -b "$binary")

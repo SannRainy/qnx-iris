@@ -20,8 +20,9 @@ if [[ -z ${QNX_TARGET:-} ]]; then
 fi
 mkdir -p local/snippets
 snippet=local/snippets/data_files.iris
+printf 'iris/recorder.json=%s/config/recorder.json\n' "$repo" >> "$snippet"
 queue=()
-for target in platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
+for target in recorder platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
     binary="$probe_dir/iris-$target"
     [[ -x $binary ]] || { echo "Missing probe: $binary"; exit 1; }
     queue+=("$binary")

@@ -1,0 +1,8 @@
+{
+  "capture_mode": "ring",
+  "pre_trigger_seconds_target": 30,
+  "post_trigger_seconds": 5,
+  "spool_limit_mib": 256,
+  "capture_ipc_payload": false,
+  "triggers": ["manual", "abnormal_exit"]
+}

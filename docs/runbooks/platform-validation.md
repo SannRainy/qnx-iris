@@ -4,7 +4,7 @@ Jalankan perintah build dari root repo. Probe berawalan `iris-` di `tests/smoke/
 
 ## Host POSIX
 
-Dengan CMake ≥ 3.20, compiler C/C++17, header serta library SQLite3 dan ncurses, jalankan:
+Dengan CMake ≥ 3.20, compiler C/C++17, header serta library OpenSSL Crypto, SQLite3, dan ncurses, jalankan:
 
 ```sh
 cmake -S . -B build/host -DIRIS_PLATFORM=posix -DIRIS_BUILD_TESTS=ON
@@ -13,7 +13,7 @@ ctest --test-dir build/host --output-on-failure
 ./build/host/iris-terminal-smoke
 ```
 
-CTest menjalankan probe platform dan SQLite. Jalankan probe ncurses dari terminal agar terminfo dan pemulihan layar ikut diuji. Untuk mengulang pengukuran host ketika CMake belum tersedia, kompilasi langsung ke direktori sementara.
+CTest menjalankan probe platform, SQLite, dan uji lifecycle recorder jika Python 3 tersedia. Jalankan probe ncurses dari terminal agar terminfo dan pemulihan layar ikut diuji. Untuk mengulang pengukuran host ketika CMake belum tersedia, kompilasi langsung ke direktori sementara.
 
 ```sh
 probe_dir=$(mktemp -d)
@@ -32,7 +32,7 @@ docker run --rm --pull=never -v "$PWD":/workspace -v qnx-home:/root -w /workspac
 
 Gunakan Docker context yang menyimpan image lokal `qnx-host`. Jika Docker melaporkan image tidak ditemukan, periksa `docker context show` dan `docker image ls qnx-host` dari terminal yang sebelumnya berhasil. Flag `--pull=never` mempertahankan penggunaan image lokal.
 
-Skrip memakai environment SDP aktif atau mencari `qnxsdp-env.sh` di `/root`, `/opt`, dan `/usr/local`. Jika ada beberapa instalasi, tambahkan path skrip yang dipilih sebagai argumen. Log setiap percobaan tersimpan di `build/qnx-validation/`. Sesudah build berhasil, log memuat SHA-256 untuk lima probe serta satu workload. Bila utilitas `file` tersedia di container, skrip juga memverifikasi format ELF serta interpreter. Jika utilitas itu hanya tersedia di host, jalankan `file` pada keenam executable dari direktori output. Salin executable dari direktori yang dilaporkan ke VM. Versi patch SDP tetap perlu dicatat dari inventaris paket.
+Skrip memakai environment SDP aktif atau mencari `qnxsdp-env.sh` di `/root`, `/opt`, dan `/usr/local`. Jika ada beberapa instalasi, tambahkan path skrip yang dipilih sebagai argumen. Log setiap percobaan tersimpan di `build/qnx-validation/`. Sesudah build berhasil, log memuat SHA-256 untuk recorder, lima probe, dan satu workload. Bila utilitas `file` tersedia di container, skrip juga memverifikasi format ELF serta interpreter. Jika utilitas itu hanya tersedia di host, jalankan `file` pada semua executable dari direktori output. Salin executable dari direktori yang dilaporkan ke VM. Versi patch SDP tetap perlu dicatat dari inventaris paket.
 
 Jika CMake tersedia, hasil build ada di `build/qnx/`. Jika CMake belum terpasang, skrip memakai driver QNX untuk membangun di `build/qnx-direct/`. Jalur langsung ini menguji compiler, header, dan library target. Pengujian integrasi CMake dicatat tersendiri.
 
@@ -45,7 +45,7 @@ Untuk mencari image yang sudah tersedia, jalankan `bash lab/qnx/inspect-vm.sh` d
 1. Pada host Linux dengan SDP 8.0 berlisensi, aktifkan environment instalasi. Catat patch dari inventaris paket, varian compiler dari `qcc -V`, dan identitas image. Sysroot harus berisi paket x86_64, header dan library target untuk ncurses, SQLite3, serta libtraceparser.
 2. Konfigurasi dan bangun probe dengan perintah berikut. Periksa hasil `file` untuk memastikan binary ELF x86-64 dengan loader QNX.
 3. Siapkan image QEMU x86_64 dengan instrumented kernel, tracelogger, terminfo, dan runtime library yang diperlukan. Boot dengan launcher yang dihasilkan tooling image. Catat build image, vCPU, RAM, dan versi emulator.
-4. Salin lima probe dan workload baseline ke direktori kerja pada VM. Jalankan probe platform, SQLite, ncurses (melalui console/PTY), dan IPC. Simpan output dan exit code. Periksa OS QNX dan arsitektur x86_64 dari hasil uname.
+4. Salin recorder, lima probe, dan workload baseline ke direktori kerja pada VM. Jalankan probe platform, SQLite, ncurses (melalui console/PTY), dan IPC. Simpan output dan exit code. Periksa OS QNX dan arsitektur x86_64 dari hasil uname.
 
 ```sh
 cmake -S . -B build/qnx -DCMAKE_TOOLCHAIN_FILE=cmake/qnx-x86_64.cmake

@@ -2,7 +2,7 @@
 
 IRIS dirancang untuk membantu engineer QNX menjawab apa yang terjadi sesaat sebelum sebuah proses gagal. Recorder menyimpan trace kernel di sekitar insiden. Dari terminal, engineer dapat memilih insiden, mengikuti perubahan state thread dan pertukaran IPC, lalu memeriksa rekaman asli yang mendukung setiap temuan.
 
-**Status proyek.** Spesifikasi v0.2.0 menargetkan QNX SDP 8.0 pada QEMU x86_64. Guest QNX 8.0.0 telah menjalankan probe platform, SQLite, IPC, dan ncurses. Capture native berhasil dibaca kembali oleh libtraceparser dan traceprinter. Recorder, daemon analisis, TUI, dan CLI masih dalam roadmap. [Progres pengembangan](docs/CONTEXT.md)
+**Status proyek.** Spesifikasi v0.2.0 menargetkan QNX SDP 8.0 pada QEMU x86_64. Guest QNX 8.0.0 telah menjalankan probe platform, SQLite, IPC, dan ncurses. Capture native berhasil dibaca kembali oleh libtraceparser dan traceprinter. Recorder lokal tersedia untuk capture ring, trigger manual/crash, dan penyegelan bukti. Daemon analisis, TUI, dan CLI masih dalam roadmap. [Progres pengembangan](docs/CONTEXT.md)
 
 ## Menyiapkan lingkungan QNX
 
@@ -18,7 +18,11 @@ qcc -V
 mkqnximage --help
 ```
 
-## Alur penggunaan yang direncanakan
+## Recorder
+
+Gunakan `iris-recorder` pada target QNX untuk mengawasi workload atau mengambil capture manual. Setiap insiden menyimpan trace SAT dan manifest berisi checksum, waktu trigger, dan kualitas capture. [Panduan operasi recorder](docs/runbooks/recorder.md)
+
+## Alur analisis yang direncanakan
 
 Recorder merekam ke ring buffer dan menyegel artifact saat ada trigger. Daemon mengimpor artifact ke penyimpanan lokal dan merekonstruksi timeline. Operator akan menggunakan `iris` untuk inspeksi interaktif, `irisctl` untuk otomasi, atau `iris --offline incident.iris` untuk membuka bundle. Analisis dasar berjalan lokal tanpa layanan eksternal.
 
@@ -28,6 +32,8 @@ Recorder merekam ke ring buffer dan menyegel artifact saat ada trigger. Daemon m
 |---|---|
 | `docs/` | Spesifikasi, arsitektur, checklist, dan progres pengembangan |
 | `cmake/` | Toolchain cross-build QNX x86_64 |
+| `src/recorder/` | Recorder dan worker ekspor artifact |
+| `config/recorder.json` | Konfigurasi recorder pada target |
 | `tests/smoke/` | Smoke test platform, SQLite, ncurses, IPC, dan parser trace |
 | `lab/qnx/prebuilt/` | Dua biner QNX awal untuk referensi |
 | `build/host/`, `build/qnx/` | Direktori keluaran yang dibuat saat build dari root proyek |

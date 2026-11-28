@@ -16,9 +16,9 @@ Setiap centang membutuhkan bukti yang dapat diperiksa. Catat hasil dan lingkunga
 
 ## Recorder
 
-- [ ] Implementasikan satu pemilik sesi SAT, capture ring, trigger manual/crash, post-trigger window, dan rearm.
-- [ ] Verifikasi exit normal dan abnormal dengan supervisor child. Simpan bukti klasifikasi.
-- [ ] Segel trace dan manifest ke bounded spool. Uji checksum, retry, disk penuh, drop counter, gap, dan kelangsungan workload saat exporter gagal.
+- [x] Implementasikan satu pemilik sesi SAT, capture ring, trigger manual/crash, post-trigger window, dan rearm.
+- [x] Verifikasi exit normal dan abnormal dengan supervisor child. Simpan bukti klasifikasi.
+- [x] Segel trace dan manifest ke bounded spool. Uji checksum, retry, disk penuh, drop counter, gap, dan kelangsungan workload saat exporter gagal.
 
 ## Core dan daemon
 

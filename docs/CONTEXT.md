@@ -1,6 +1,6 @@
 # Progres pengembangan IRIS
 
-**Snapshot 28 November 2026.** Checklist kelayakan platform selesai. Guest QNX 8.0.0 x86_64 berhasil boot. Probe platform, SQLite, IPC, terminal, serta capture dan parsing trace berhasil dijalankan di VM.
+**Snapshot 28 November 2026.** Kelayakan platform dan recorder telah diverifikasi pada guest QNX 8.0.0 x86_64. Tahap berikutnya adalah core dan daemon.
 
 | Bukti yang tersedia | Yang dapat disimpulkan |
 |---|---|
@@ -8,6 +8,19 @@
 | [tests/smoke/platform.c](../tests/smoke/platform.c) | Probe membaca OS, release, dan arsitektur melalui uname(). Kegagalan syscall menghasilkan exit code 1. |
 | [main-arm64](../lab/qnx/prebuilt/main-arm64) dan [main-x86](../lab/qnx/prebuilt/main-x86) | Inspeksi dengan file mengidentifikasi ELF 64-bit AArch64 dan x86-64 dengan interpreter /usr/lib/ldqnx-64.so.2. String compiler di main-x86 menyebut GCC 12.2.0 dan QNX8.0.0 build 1008. Kedua biner lama disimpan sebagai referensi. Pengujian guest menggunakan probe hasil build baru. |
 | [README](../README.md), [PRD](PRD.md), [arsitektur](ARCHITECTURE.md), [checklist](TASKS.md), [instruksi agen](../AGENTS.md), dan [contoh environment](../.env.example) | Dokumentasi kerja telah diturunkan dari spesifikasi. |
+
+## Verifikasi recorder
+
+CMake berhasil membangun `iris-recorder` untuk Linux dan QNX x86_64. CTest pada Linux lulus 3/3, termasuk lima skenario lifecycle recorder. SHA-256 executable yang dijalankan di guest cocok dengan hasil cross-build, yaitu `e3289bf628e82fecf8e33dbe0607469d7accd6066d4033b920e164ab4efe84ae`. Log build lokal tersimpan di `build/qnx-validation/cmake-CzKXf4/build.log`. [Tes lifecycle](../tests/recorder/lifecycle.py)
+
+| Skenario pada guest QNX | Hasil |
+|---|---|
+| Kepemilikan SAT | Saat recorder pertama aktif, instance kedua gagal mengambil lock dan keluar dengan kode 1. |
+| Trigger manual dan rearm | Dua sinyal dalam satu window menghasilkan satu insiden. Sinyal setelah rearm menghasilkan insiden kedua. Jarak trigger ke permintaan stop masing-masing sekitar 1,01 detik untuk konfigurasi 1 detik. Kedua SHA-256 cocok dengan manifest dan libtraceparser membaca 18 serta 17 buffer. |
+| Exit workload | Child yang memanggil exit dengan kode 7 tercatat sebagai exit normal. Child yang mati oleh SIGKILL memicu satu insiden dengan PID, status wait 9, dan sinyal 9. Trace dapat dibaca dan checksum cocok. |
+| Disk penuh dan pemulihan | Setelah penulisan pada disk uji gagal dengan ENOSPC, recorder masuk `Degraded`. Workload tetap berjalan dan keluar dengan kode 0. Satu trigger terlewat. Setelah ruang tersedia, recorder kembali `Armed`. Kegagalan sementara saat menulis manifest memicu retry yang berhasil. Manifest mencatat `missed_triggers_total=1` dan SHA-256 cocok dengan trace. |
+
+Transkrip guest lokal tersimpan di `build/qnx-validation/recorder-verified-BBSIXM/serial.log`. Target retensi pra-trigger adalah 30 detik. Durasi aktual bergantung pada laju event dan kapasitas ring. Overhead dan jitter pada hardware produksi serta ketahanan terhadap listrik padam masih perlu diuji. [Panduan pengoperasian recorder](runbooks/recorder.md)
 
 ## Hasil pengujian host
 

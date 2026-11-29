@@ -6,6 +6,8 @@ IRIS dirancang untuk membantu engineer QNX menjawab apa yang terjadi sesaat sebe
 
 ## Menyiapkan lingkungan QNX
 
+Untuk mencoba dashboard di VM lab dari root repo, siapkan image sekali dengan `./lab/qnx/run-iris.sh --prepare`, lalu jalankan `./lab/qnx/run-iris.sh`. Capture tersimpan antar-sesi pada disk kerja lab. Lihat [panduan launcher](docs/runbooks/qnx-launcher.md).
+
 Langkah build, smoke test, dan capture fixture tersedia di [panduan validasi platform](docs/runbooks/platform-validation.md).
 
 1. Pada host pengembangan, siapkan SDP 8.0 berlisensi dan paket target x86_64. Aktifkan environment melalui skrip instalasi SDP dan catat patch yang dipakai.

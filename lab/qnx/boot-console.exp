@@ -1,0 +1,17 @@
+# Bootstrap the guest after /data is mounted, then leave an interactive console.
+set timeout 120
+spawn -noecho {*}$argv
+expect {
+    -exact {Startup complete} {
+        send -- ". /data/iris/guest-session.sh\r"
+        interact
+    }
+    timeout {
+        puts stderr "IRIS: startup banner not seen; handing over the serial console."
+        interact
+    }
+    eof {}
+}
+set status [wait]
+if {[llength $status] != 4 || [lindex $status 2] != 0} { exit 1 }
+exit [lindex $status 3]

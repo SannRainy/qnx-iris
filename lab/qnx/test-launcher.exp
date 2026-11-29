@@ -1,0 +1,79 @@
+#!/usr/bin/env expect
+# Run from the repo root: expect lab/qnx/test-launcher.exp /path/to/prepared/image
+if {$argc != 1} { error "usage: expect lab/qnx/test-launcher.exp /path/to/prepared/image" }
+set timeout 95
+set image [file normalize [lindex $argv 0]]
+set test_dir [exec mktemp -d /tmp/iris-launcher-test.XXXXXX]
+file link -symbolic $test_dir/image $image
+set env(IRIS_LAB_DIR) $test_dir
+
+proc see {pattern} {
+    expect {
+        -re $pattern {return $expect_out(buffer)}
+        timeout {error "timeout waiting for $pattern"}
+        eof {error "unexpected EOF waiting for $pattern"}
+    }
+}
+
+proc step {command} {
+    send -- "$command; rc=\$?; printf '\nCHECK_%s=%s\n' done \"\$rc\"\r"
+    set output [see {CHECK_done=[0-9]+\r*\n}]
+    if {![regexp {CHECK_done=0\r*\n} $output]} {error "guest check failed: $output"}
+    return $output
+}
+
+proc boot {args} {
+    spawn -noecho ./lab/qnx/run-iris.sh {*}$args
+    set ::spawn_id $spawn_id
+    see {IRIS \| Native}
+    see {State: ready}
+    see {\[Enter\] Browse incidents}
+    send -- "q"
+    see {IRIS lab: type iris to reopen}
+    step {test "$TERM" = qansi && test "$IRIS_DATA_DIR" = /data/iris-state && ! pidin arg | grep -q '[i]ris-recorder'}
+}
+
+proc shutdown {} {
+    send -- "sync; shutdown\r"
+    expect {
+        eof {
+            set result [wait]
+            unset ::spawn_id
+            if {[llength $result] != 4 || [lrange $result 2 3] ne {0 0}} {
+                error "unexpected QEMU exit: $result"
+            }
+        }
+        timeout {error "guest did not shut down"}
+    }
+}
+
+if {[catch {
+    boot
+    step {irisctl incidents list --json | grep -F '"rows":[]'}
+    step {iris-recorder --config /data/iris/recorder.json --tracelogger /data/iris/tracelogger --post-seconds 1 >/tmp/iris-test-recorder.log 2>&1 & r=$!; for i in 1 2 3 4 5; do grep -q state=Armed /tmp/iris-test-recorder.log && break; sleep 1; done; grep -q state=Armed /tmp/iris-test-recorder.log && kill -s USR1 "$r" && iris-pipe-baseline}
+    step {for i in 1 2 3 4 5 6 7 8; do grep -q sealed=true /tmp/iris-test-recorder.log && break; sleep 1; done; grep -q sealed=true /tmp/iris-test-recorder.log && kill -TERM "$r" && wait "$r"}
+    set rows [step {for i in 1 2 3 4 5; do irisctl incidents list --json >/tmp/iris-results.json && grep -q 'incident-' /tmp/iris-results.json && break; sleep 1; done; grep -q 'incident-' /tmp/iris-results.json && cat /tmp/iris-results.json}]
+    if {![regexp {"id":"(incident-[[:alnum:]]+)",.*?"sha256":"([a-f0-9]{64})"} $rows -> id sha]} {
+        error "missing incident ID or digest in $rows"
+    }
+    shutdown
+
+    boot
+    set rows [step {irisctl incidents list --json}]
+    if {[regexp -all {"id":"incident-} $rows] != 1 || [string first $id $rows] < 0 || [string first $sha $rows] < 0} {
+        error "restart did not preserve the same single incident: $rows"
+    }
+    set hash [step "openssl dgst -sha256 /data/iris-state/spool/$id/trace.kev"]
+    if {[string first $sha $hash] < 0} {error "trace checksum changed on restart"}
+    shutdown
+
+    boot --snapshot
+    step {irisctl incidents list --json | grep -F '"rows":[]'}
+    shutdown
+} reason]} {
+    if {[info exists spawn_id]} { catch {close}; catch {wait -nowait} }
+    puts stderr "Launcher test failed: $reason (disk retained at $test_dir)"
+    exit 1
+}
+file delete -force $test_dir
+puts "PASS: automatic dashboard, manual capture, persistent restart, clean snapshot"

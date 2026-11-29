@@ -474,7 +474,7 @@ class TuiTest(FixtureTest):
         self.assertEqual(lane[-1], "?")              # Uncertain page boundary.
 
         self.send(b"w")
-        full = self.wait_screen(f"Window (ns): {START} .. {START + offsets[-1]}")
+        full = self.wait_screen(f"Window (ns): {START} .. {START + offsets[-1]}", "CPU 0 " + "?" * len(lane))
         self.assertEqual(set(next(line.split()[-1] for line in full.splitlines() if line.startswith("CPU 0"))), {"?"})
         self.send(b"w")
         self.wait_screen(f"Page window (ns): {START} .. {START + 310}")

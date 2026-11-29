@@ -55,6 +55,8 @@ file build/qnx/iris-*
 
 ## Menjalankan guest pada macOS arm64
 
+Untuk pemakaian dashboard sehari-hari, gunakan [launcher IRIS](qnx-launcher.md). Langkah manual di bawah tetap tersedia untuk pengujian platform.
+
 Buat direktori image di luar repo. Dari host dengan Docker, jalankan build image menggunakan SDP dan executable yang sudah di-cross-build. Skrip memilih `build/qnx/` jika berisi build CMake atau memakai `build/qnx-direct/`; path build dapat diberikan sebagai argumen kedua. Konfigurasi ini memasukkan probe ke `/data/iris` serta dependensi ELF ke `/data/iris/lib`.
 
 ```sh

@@ -260,6 +260,10 @@ class VT100:
                     self.x += a or 1
                 elif op == b"D":
                     self.x -= a or 1
+                elif op == b"G":
+                    self.x = (a or 1) - 1
+                elif op == b"X":
+                    self.cells[self.y][self.x:min(self.cols, self.x + (a or 1))] = [" "] * min(a or 1, self.cols - self.x)
                 elif op == b"r":
                     self.top, self.bottom = (a or 1) - 1, (b or self.rows) - 1
                     self.y = self.x = 0
@@ -432,7 +436,9 @@ class TuiTest(FixtureTest):
         self.wait_screen(f"> {INCIDENT}")
         self.send(b"\r")
         grid = self.wait_screen("SCHEDULING LANES", "Offset from view start", "+0ns", "+40ns",
-                                "EVENT STREAM", "EVENT INSPECTOR", "THREAD_STATE #2", "State: RUNNING")
+                                "EVENT STREAM", "EVENT INSPECTOR", "THREAD_STATE #2", "State: RUNNING", "w page/full")
+        golden = Path(__file__).with_name("timeline-120x30.txt").read_text().splitlines()
+        self.assertEqual(grid.split("\n"), golden, grid)
         headers = next(line for line in grid.splitlines() if "EVENT STREAM" in line)
         self.assertIn("| EVENT INSPECTOR", headers.replace("|  ", "| "))
         self.assertIn("CPU 0", grid)

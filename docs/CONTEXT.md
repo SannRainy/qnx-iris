@@ -1,6 +1,6 @@
 # Progres pengembangan IRIS
 
-**Snapshot 28 November 2026.** Recorder, core, daemon, TUI, dan CLI telah diuji pada guest QNX 8.0.0 x86_64. Verifikasi performa TUI dan gerbang MVP masih terbuka.
+**Snapshot 29 November 2026.** Recorder, core, daemon, TUI, dan CLI telah diuji pada guest QNX 8.0.0 x86_64. Golden test dan benchmark TUI pada VM referensi lulus. Gerbang MVP masih terbuka.
 
 | Bukti yang tersedia | Yang dapat disimpulkan |
 |---|---|
@@ -25,8 +25,9 @@
 | Timeline terpaginasikan | Tampilan awal mengikuti rentang halaman aktif; `w` kembali ke rentang seluruh capture. CTest macOS lulus 5/5 pada pengujian ulang, termasuk PTY untuk gap, batas halaman, zoom dan seek lintas halaman. Cross-build SDP 8.0: `build/qnx-validation/build-TJBRk7`. Di QNX 8.0.0 dengan `TERM=qansi`, fixture 40 event dalam capture 5,7 detik menampilkan interval `R` dan gap `?` pada halaman awal 310 ms. Pergantian skala dan pemulihan terminal lulus. Bukti: `build/qnx-validation/page-window/driver.log`. |
 | Dashboard timeline | CTest macOS lulus 5/5, termasuk PTY 120x30 untuk penggaris relatif, pemilihan event, dan inspector. Cross-build SDP 8.0: `build/qnx-validation/build-Qhnvei`. Di QNX 8.0.0 dengan `TERM=qansi`, blok warna dan inspector diverifikasi pada 120x30, serta simbol monokrom pada 80x24. Kedua mode keluar dengan kode 0 dan memulihkan `stty`. Bukti: `build/qnx-validation/timeline-dashboard/driver.log`. |
 | Satu juta event sintetis | Pada Apple M2 arm64, p95 CLI offline per proses: timeline awal 5,97 ms; viewport pada 90% trace tanpa cursor 113,89 ms, dengan cursor 5,68 ms; IPC pada jendela yang sama 5,82 ms. Ulangi dengan `python3 tests/client/benchmark.py build/phase-ui-host/irisctl`. Angka ini bukan latensi input atau render TUI. |
+| Golden grid dan performa TUI | CTest macOS lulus 5/5, termasuk golden grid 120x30. Pada guest QNX 8.0.0 x86_64, native IPC dan satu juta event sintetis: render p95 19,24 ms, input p95 45,41 ms, idle 0,24% dari satu vCPU. Semua memenuhi budget VM referensi. [Metode, batasan, dan bukti](runbooks/tui-benchmark.md). |
 
-Golden test grid, pengujian UI saat disconnect/timeout native, dan budget render/input/idle CPU pada VM referensi masih terbuka. Timeline tidak mengisi interval yang tidak tercakup oleh halaman aktif. Bundle berupa direktori capture tersegel; export archive, trigger CLI, dan report belum tersedia.
+Pengujian UI saat disconnect/timeout native masih terbuka; timeout dan disconnect bagi CLI native sudah diuji. Timeline tidak mengisi interval yang tidak tercakup oleh halaman aktif. Bundle berupa direktori capture tersegel; export archive, trigger CLI, dan report belum tersedia.
 
 ## Verifikasi core dan daemon
 

@@ -3,6 +3,7 @@
 #define NCURSES_NOMACROS
 #include <ncurses.h>
 #include <sqlite3.h>
+#include <sys/resource.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -33,6 +34,45 @@ using Ns = std::int64_t;
 using Wide = __int128_t;
 using Clock = std::chrono::steady_clock;
 using namespace std::chrono_literals;
+
+class Profile {
+    struct Snapshot { Clock::time_point wall; std::int64_t cpu_us; };
+    std::optional<Snapshot> idle;
+    std::int64_t idle_ns = 0, idle_cpu_us = 0;
+    std::vector<std::int64_t> frames;
+
+    static std::optional<Snapshot> snapshot() {
+        struct rusage usage{};
+        if (getrusage(RUSAGE_SELF, &usage) != 0) return std::nullopt;
+        const auto us = [](const timeval &t) { return std::int64_t(t.tv_sec) * 1000000 + t.tv_usec; };
+        return Snapshot{Clock::now(), us(usage.ru_utime) + us(usage.ru_stime)};
+    }
+    static auto ns(Clock::duration d) { return std::chrono::duration_cast<std::chrono::nanoseconds>(d).count(); }
+
+public:
+    Profile() { frames.reserve(4096); }
+    void rendered(Clock::time_point start, bool idle_frame) {
+        if (frames.size() < 4096) frames.push_back(ns(Clock::now() - start));
+        if (idle_frame && !idle) idle = snapshot();
+    }
+    void input() {
+        if (!idle) return;
+        if (auto end = snapshot(); end && ns(end->wall - idle->wall) > idle_ns) {
+            idle_ns = ns(end->wall - idle->wall);
+            idle_cpu_us = end->cpu_us - idle->cpu_us;
+        }
+        idle.reset();
+    }
+    void report() const {
+        std::cerr << "IRIS_TUI_PROFILE {\"idle_ns\":" << idle_ns << ",\"idle_cpu_us\":" << idle_cpu_us
+                  << ",\"render_ns\":[";
+        for (std::size_t i = 0; i < frames.size(); ++i) {
+            if (i) std::cerr << ',';
+            std::cerr << frames[i];
+        }
+        std::cerr << "]}\n";
+    }
+};
 
 volatile std::sig_atomic_t stopped = 0;
 void stop(int) { stopped = 1; }
@@ -837,7 +877,7 @@ class App {
         }
     }
 
-    void draw() {
+    int draw() {
         werase(stdscr);
         getmaxyx(stdscr, height, width);
         if (height < 20 || width < 64) {
@@ -926,14 +966,15 @@ class App {
             }
         }
         wnoutrefresh(stdscr);
-        doupdate();
+        return doupdate();
     }
 
 public:
     App(Worker &w, std::string mode) : worker(w), source(std::move(mode)) {}
-    void run() {
+    void run(Profile *profile) {
         submit();
         auto next_draw = Clock::now();
+        auto last_draw = next_draw - 100ms;
         while (!stopped) {
             accept();
             auto now = Clock::now();
@@ -945,13 +986,24 @@ public:
             }
             if (!busy && screen == Screen::overview && now >= refresh) submit({}, false, true);
             if (dirty && now >= next_draw) {
-                draw();
+                const bool measure = profile && screen == Screen::timeline && view && !busy && !help && !evidence;
+                const auto started = measure ? Clock::now() : Clock::time_point{};
+                if (draw() != ERR && measure && width >= 120 && height >= 30)
+                    profile->rendered(started, !playing && !prompt);
                 dirty = false;
+                last_draw = now;
                 next_draw = now + 100ms;
             }
-            wtimeout(stdscr, playing || busy || dirty ? 25 : 100);
+            auto wait = playing || busy || dirty ? 25ms : 100ms;
+            if (dirty) wait = std::clamp(std::chrono::ceil<std::chrono::milliseconds>(next_draw - Clock::now()), 0ms, wait);
+            wtimeout(stdscr, static_cast<int>(wait.count()));
             int ch = wgetch(stdscr);
-            if (ch != ERR && !stopped) key(ch);
+            if (ch != ERR && !stopped) {
+                if (profile) profile->input();
+                key(ch);
+                // Keep the background cap, but let keyboard-driven changes paint at up to 20 Hz.
+                next_draw = std::min(next_draw, last_draw + 50ms);
+            }
         }
     }
 };
@@ -978,16 +1030,19 @@ int main(int argc, char **argv) {
         std::cerr << "iris: an interactive terminal with TERM set is required\n";
         return 2;
     }
+    std::optional<Profile> profile;
+    if (std::getenv("IRIS_TUI_PROFILE")) profile.emplace();
     try {
         Worker worker(std::move(source));
         Terminal terminal;
         std::signal(SIGINT, stop);
         std::signal(SIGTERM, stop);
         std::signal(SIGHUP, stop);
-        App(worker, std::move(mode)).run();
+        App(worker, std::move(mode)).run(profile ? &*profile : nullptr);
     } catch (const std::exception &e) {
         std::cerr << "iris: " << ascii(e.what(), 240) << '\n';
         return 1;
     }
+    if (profile) profile->report();
     return 0;
 }

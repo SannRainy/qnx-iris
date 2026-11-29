@@ -31,7 +31,7 @@ Setiap centang membutuhkan bukti yang dapat diperiksa. Catat hasil dan lingkunga
 
 - [x] Tampilkan health, insiden, timeline per CPU/thread, IPC, dan detail evidence. Uji pencarian, zoom, filter, seek, dan playback.
 - [x] Hubungkan CLI dan TUI ke layanan bersama. Uji bundle offline, import berulang, cursor pagination, exit code CLI, dan output JSON.
-- [ ] Tambahkan golden test grid sel dan ukur render, latensi input, serta idle CPU TUI pada VM referensi. Resize, monokrom, dan pemulihan terminal sudah diuji melalui PTY host; disconnect/timeout diuji untuk CLI native. Benchmark satu juta event saat ini mengukur query CLI, bukan frame TUI.
+- [x] Tambahkan golden test grid sel dan ukur render, latensi input, serta idle CPU TUI pada VM referensi dengan satu juta event. Resize, monokrom, dan pemulihan terminal diuji melalui PTY host; disconnect/timeout diuji untuk CLI native. [Hasil dan cara mengulang](runbooks/tui-benchmark.md).
 
 ## Gerbang MVP
 

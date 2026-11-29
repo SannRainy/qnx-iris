@@ -32,6 +32,6 @@ Exporter memvalidasi checksum sebelum menerbitkan file melalui atomic rename. Tr
 
 Service lokal yang diusulkan adalah `iris.recorder` dan `iris.analysis`, ditemukan lewat `name_attach()` dan `name_open()`. Request/reply memakai keluarga `MsgSend/MsgReceive/MsgReply`. Header v1 memiliki version, opcode, request_id, dan payload_length dengan lebar dan byte order eksplisit. Batas awal payload JSON adalah 64 KiB per pesan. Terapkan otorisasi per operasi, timeout, dan pagination dengan cursor serta snapshot watermark. Job panjang mengembalikan ID untuk dipantau.
 
-Satu thread memiliki terminal. Worker menangani IPC dan mengirim snapshot untuk render, dengan batas awal redraw 10 Hz. Query timeline hanya mengambil viewport teragregasi dan halaman detail. Offline mode membuka bundle tervalidasi melalui database read-only atau workspace terpisah.
+Satu thread memiliki terminal. Worker menangani IPC dan mengirim snapshot untuk render. Redraw dibatasi 10 Hz untuk pembaruan latar dan hingga 20 Hz setelah input keyboard. Query timeline hanya mengambil viewport teragregasi dan halaman detail. Offline mode membuka bundle tervalidasi melalui database read-only atau workspace terpisah.
 
 Jalankan recorder lebih dahulu dengan akses tracing yang diperlukan. Analisis dapat dipindah ke VM yang kompatibel bila mengganggu workload. Python hanya diperlukan untuk tooling host opsional. Replay lab memakai allowlist, baseline, timeout, dan disposable VM. Kontrak event, migration SQL, daftar opcode, dan rancangan layout lengkap tersedia dalam [development.md](development.md).

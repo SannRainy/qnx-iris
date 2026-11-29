@@ -1,4 +1,5 @@
 #include "../core/analysis.hpp"
+#include "../client/client.hpp"
 #include "service.hpp"
 #include <atomic>
 #include <chrono>
@@ -77,6 +78,7 @@ int main(int argc, char **argv) try {
     std::signal(SIGINT, stop);
     std::signal(SIGTERM, stop);
     std::mutex lock;
+    iris::client::Queries queries(db);
     std::string health = "{\"state\":\"starting\"}";
     std::atomic<bool> active{true};
     std::thread writer([&] {
@@ -104,6 +106,8 @@ int main(int argc, char **argv) try {
                          [&] {
                              std::lock_guard<std::mutex> guard(lock);
                              return health;
+                         }, [&queries](uint16_t opcode, std::string_view payload) {
+                             return queries.run(opcode, payload);
                          });
     } catch (...) {
         active = false;

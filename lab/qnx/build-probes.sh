@@ -40,7 +40,10 @@ build_probes() {
         local cpp_flags=(-Vgcc_ntox86_64 -std=c++17 -D_QNX_SOURCE)
         q++ "${cpp_flags[@]}" src/recorder/main.cpp src/recorder/options.cpp src/recorder/spool.cpp -lcrypto -ltraceparser -ljson -o "$out/iris-recorder"
         local core=(src/core/reconstruction.cpp src/core/store.cpp src/parser/native.cpp)
-        q++ "${cpp_flags[@]}" "${core[@]}" src/daemon/{main,protocol,service}.cpp -lsqlite3 -lcrypto -ltraceparser -o "$out/iris-analyzerd"
+        local clients=(src/daemon/{protocol,service}.cpp src/client/{client,queries}.cpp)
+        q++ "${cpp_flags[@]}" "${core[@]}" "${clients[@]}" src/daemon/main.cpp -lsqlite3 -lcrypto -ltraceparser -o "$out/iris-analyzerd"
+        q++ "${cpp_flags[@]}" "${core[@]}" "${clients[@]}" src/client/cli.cpp -lsqlite3 -lcrypto -ltraceparser -o "$out/irisctl"
+        q++ "${cpp_flags[@]}" "${core[@]}" "${clients[@]}" src/client/tui.cpp -lsqlite3 -lcrypto -ltraceparser -lncurses -o "$out/iris"
         q++ "${cpp_flags[@]}" "${core[@]}" src/parser/main.cpp -lsqlite3 -lcrypto -ltraceparser -o "$out/iris-trace-parser"
         q++ "${cpp_flags[@]}" "${core[@]}" tests/analysis/core.cpp src/daemon/protocol.cpp -lsqlite3 -lcrypto -ltraceparser -o "$out/iris-analysis-test"
         qcc -Vgcc_ntox86_64 tests/smoke/platform.c -o "$out/iris-platform"
@@ -51,8 +54,8 @@ build_probes() {
         q++ "${cpp_flags[@]}" workloads/baseline/pipe.cpp -o "$out/iris-pipe-baseline"
     fi
     local name binary description
-    for name in recorder analyzerd trace-parser platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
-        binary="$out/iris-$name"
+    for name in iris irisctl iris-recorder iris-analyzerd iris-trace-parser iris-platform iris-sqlite-smoke iris-terminal-smoke iris-ipc-smoke iris-trace-smoke iris-pipe-baseline; do
+        binary="$out/$name"
         if command -v file >/dev/null; then
             description=$(file -b "$binary")
             echo "$binary: $description"

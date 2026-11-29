@@ -148,7 +148,7 @@ Store::Store(const fs::path &path) : impl(new Impl(path)) {
             db.exec(schema);
         else if (version.number(0) != 1)
             throw std::runtime_error("unsupported database version");
-        db.exec("COMMIT");
+        db.exec("CREATE INDEX IF NOT EXISTS evidence_by_source ON evidence(incident,source,kind); COMMIT");
     } catch (...) {
         delete impl;
         throw;

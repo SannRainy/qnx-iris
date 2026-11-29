@@ -2,7 +2,7 @@
 
 IRIS dirancang untuk membantu engineer QNX menjawab apa yang terjadi sesaat sebelum sebuah proses gagal. Recorder menyimpan trace kernel di sekitar insiden. Dari terminal, engineer dapat memilih insiden, mengikuti perubahan state thread dan pertukaran IPC, lalu memeriksa rekaman asli yang mendukung setiap temuan.
 
-**Status proyek.** Spesifikasi v0.2.0 menargetkan QNX SDP 8.0 pada QEMU x86_64. Guest QNX 8.0.0 telah menjalankan probe platform, SQLite, IPC, dan ncurses. Capture native berhasil dibaca kembali oleh libtraceparser dan traceprinter. Recorder lokal tersedia untuk capture ring, trigger manual/crash, dan penyegelan bukti. Daemon analisis mengimpor insiden ke SQLite dan menyediakan health melalui IPC lokal. Parser mengekspor event beserta provenance ke NDJSON. TUI dan CLI operator berada di tahap berikutnya. [Progres pengembangan](docs/CONTEXT.md)
+**Status proyek.** Pada guest QNX 8.0.0 x86_64, IRIS telah merekam capture SAT, mengimpor insiden ke SQLite, dan menampilkan hasil lewat IPC lokal serta mode offline. `iris` menyediakan dashboard terminal; `irisctl` menyediakan JSON untuk otomasi. Parser juga mengekspor event beserta provenance ke NDJSON. Validasi performa TUI dan gerbang MVP masih terbuka. [Progres pengembangan](docs/CONTEXT.md)
 
 ## Menyiapkan lingkungan QNX
 
@@ -26,6 +26,15 @@ Gunakan `iris-recorder` pada target QNX untuk mengawasi workload atau mengambil 
 
 Pada guest, jalankan `iris-analyzerd --data-dir /data/iris-state --once` untuk mengimpor insiden dari `/data/iris-state/spool`. Gunakan `--spool DIR` jika recorder memakai direktori lain. Untuk mode layanan, hilangkan `--once` dan periksa status dengan `iris-analyzerd --health`. Hasil rekonstruksi scheduling dan IPC tersimpan di SQLite. [Panduan analisis](docs/runbooks/analysis.md)
 
+```sh
+iris                                 # Dashboard lewat IPC lokal QNX
+irisctl status --json
+irisctl incidents list --json
+iris --db /data/iris-state/iris.sqlite3  # Baca database tanpa daemon
+```
+
+[Panduan TUI dan CLI](docs/runbooks/clients.md) menjelaskan navigasi, pagination, dan impor capture offline.
+
 ## Struktur proyek
 
 | Lokasi | Isi |
@@ -33,6 +42,7 @@ Pada guest, jalankan `iris-analyzerd --data-dir /data/iris-state --once` untuk m
 | `docs/` | Spesifikasi, arsitektur, checklist, dan progres pengembangan |
 | `cmake/` | Toolchain cross-build QNX x86_64 |
 | `src/core/`, `src/parser/`, `src/daemon/` | Rekonstruksi, penyimpanan SQLite, adapter libtraceparser, dan layanan IPC analisis |
+| `src/client/`, `tests/client/` | TUI, CLI, query bersama, uji integrasi, dan benchmark |
 | `contracts/` | Schema manifest dan event, serta kontrak IPC v1 |
 | `src/recorder/` | Recorder dan worker ekspor artifact |
 | `config/recorder.json` | Konfigurasi recorder pada target |

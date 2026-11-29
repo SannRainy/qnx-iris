@@ -23,11 +23,11 @@ snippet=local/snippets/data_files.iris
 printf 'iris/recorder.json=%s/config/recorder.json\n' "$repo" >> "$snippet"
 printf 'iris/platform-smoke.kev=%s/tests/fixtures/qnx-x86_64/platform-smoke.kev\n' "$repo" >> "$snippet"
 queue=()
-for target in recorder analyzerd trace-parser analysis-test platform sqlite-smoke terminal-smoke ipc-smoke trace-smoke pipe-baseline; do
-    binary="$probe_dir/iris-$target"
+for target in iris irisctl iris-recorder iris-analyzerd iris-trace-parser iris-analysis-test iris-platform iris-sqlite-smoke iris-terminal-smoke iris-ipc-smoke iris-trace-smoke iris-pipe-baseline; do
+    binary="$probe_dir/$target"
     [[ -x $binary ]] || { echo "Missing probe: $binary"; exit 1; }
     queue+=("$binary")
-    printf '[perms=0755] iris/iris-%s=%s\n' "$target" "$binary" >> "$snippet"
+    printf '[perms=0755] iris/%s=%s\n' "$target" "$binary" >> "$snippet"
 done
 # SQLite's ICU dependencies must be collected from the target ELF files too.
 # Keep these libraries private to the probes under /data/iris/lib.

@@ -1,6 +1,6 @@
 # Progres pengembangan IRIS
 
-**Snapshot 28 November 2026.** Kelayakan platform dan recorder telah diverifikasi pada guest QNX 8.0.0 x86_64. Core dan daemon telah melewati pengujian host dan guest. Tahap berikutnya adalah TUI dan CLI.
+**Snapshot 28 November 2026.** Recorder, core, daemon, TUI, dan CLI telah diuji pada guest QNX 8.0.0 x86_64. Verifikasi performa TUI dan gerbang MVP masih terbuka.
 
 | Bukti yang tersedia | Yang dapat disimpulkan |
 |---|---|
@@ -8,6 +8,25 @@
 | [tests/smoke/platform.c](../tests/smoke/platform.c) | Probe membaca OS, release, dan arsitektur melalui uname(). Kegagalan syscall menghasilkan exit code 1. |
 | [main-arm64](../lab/qnx/prebuilt/main-arm64) dan [main-x86](../lab/qnx/prebuilt/main-x86) | Inspeksi dengan file mengidentifikasi ELF 64-bit AArch64 dan x86-64 dengan interpreter /usr/lib/ldqnx-64.so.2. String compiler di main-x86 menyebut GCC 12.2.0 dan QNX8.0.0 build 1008. Kedua biner lama disimpan sebagai referensi. Pengujian guest menggunakan probe hasil build baru. |
 | [README](../README.md), [PRD](PRD.md), [arsitektur](ARCHITECTURE.md), [checklist](TASKS.md), [instruksi agen](../AGENTS.md), dan [contoh environment](../.env.example) | Dokumentasi kerja telah diturunkan dari spesifikasi. |
+
+## Verifikasi TUI dan CLI
+
+`iris` dan `irisctl` memakai query bersama lewat IPC QNX atau SQLite read-only. Mode bundle membaca capture tersegel v1 melalui parser native. [Panduan operasi](runbooks/clients.md) dan [kontrak IPC](../contracts/ipc.md).
+
+| Pengujian | Hasil |
+|---|---|
+| Host | CTest macOS arm64 lulus 5/5. Suite integrasi mencakup JSON, exit code, cursor timestamp sama dan null, serta PTY VT100 monokrom, resize, search, filter, zoom, seek, playback, dan pemulihan terminal saat quit/SIGTERM. Suite integrasi juga lulus pada Ubuntu 24.04. |
+| Build QNX | Cross-build direct SDP 8.0/GCC 12.2.0 membangun `iris`, `irisctl`, dan `iris-analyzerd`. Bukti build guest awal: `build/qnx-validation/build-AKdRGr`; cross-build setelah perubahan serialisasi cursor: `build/qnx-validation/build-yc79I5`. |
+| Guest QNX | Capture manual `incident-2KU4Xo` berisi 15.217 event; ukuran 251.927 byte dan checksum cocok. Query live health, detail, event, timeline dan IPC berhasil. Halaman event memberikan sequence 0–2 lalu 3–5; IPC tanpa korelasi tetap `incomplete`. |
+| Offline dan timeout | Impor CLI pertama menghasilkan `imported: true`, pengulangan menghasilkan `false`, keduanya exit 0. Halaman pertama dari `--offline`, `--db`, dan IPC identik. Daemon yang dijeda menghasilkan timeout 1,08 detik dengan exit 3; query kembali berhasil setelah daemon dilanjutkan. Saat daemon berhenti, CLI juga keluar dengan kode 3. |
+| Terminal guest | Mode live dan offline berhasil menampilkan capture pada serial QNX menggunakan `TERM=qansi`. Keduanya keluar dengan kode 0 dan memulihkan `stty`. Bukti guest: `build/qnx-validation/native-clients.pCLZSm/serial.log` dan `driver.log` di direktori yang sama. |
+| Navigasi TUI baru | CTest macOS 5/5 setelah perubahan; PTY VT100 menguji resize ke 64x20, alur Overview/Incidents/Timeline dengan Enter, dan Esc dari IPC. Cross-build SDP 8.0: `build/qnx-validation/build-VGjjca`. Guest QNX `TERM=qansi` memverifikasi alur Enter, IPC, evidence, quit dan pemulihan `stty` pada mode live dan offline. Bukti: `build/qnx-validation/redesign-smoke.sBtss9/serial-attempt1.log`. |
+| Timeline satu timestamp | 29 November 2026: CTest macOS lulus 5/5, termasuk regresi PTY. Cross-build SDP 8.0: `build/qnx-validation/build-oOeKdr`. Guest QNX 8.0.0 x86_64 (`TERM=qansi`, 80x24) membaca fixture SQLite dengan satu observasi `NANOSLEEP` dan menampilkan `Single timestamp (ns)` serta satu `B` tanpa deretan `?`. Exit 0 dan konfigurasi `stty` pulih. Bukti: `build/qnx-validation/single-timestamp/driver.log`. |
+| Timeline terpaginasikan | Tampilan awal mengikuti rentang halaman aktif; `w` kembali ke rentang seluruh capture. CTest macOS lulus 5/5 pada pengujian ulang, termasuk PTY untuk gap, batas halaman, zoom dan seek lintas halaman. Cross-build SDP 8.0: `build/qnx-validation/build-TJBRk7`. Di QNX 8.0.0 dengan `TERM=qansi`, fixture 40 event dalam capture 5,7 detik menampilkan interval `R` dan gap `?` pada halaman awal 310 ms. Pergantian skala dan pemulihan terminal lulus. Bukti: `build/qnx-validation/page-window/driver.log`. |
+| Dashboard timeline | CTest macOS lulus 5/5, termasuk PTY 120x30 untuk penggaris relatif, pemilihan event, dan inspector. Cross-build SDP 8.0: `build/qnx-validation/build-Qhnvei`. Di QNX 8.0.0 dengan `TERM=qansi`, blok warna dan inspector diverifikasi pada 120x30, serta simbol monokrom pada 80x24. Kedua mode keluar dengan kode 0 dan memulihkan `stty`. Bukti: `build/qnx-validation/timeline-dashboard/driver.log`. |
+| Satu juta event sintetis | Pada Apple M2 arm64, p95 CLI offline per proses: timeline awal 5,97 ms; viewport pada 90% trace tanpa cursor 113,89 ms, dengan cursor 5,68 ms; IPC pada jendela yang sama 5,82 ms. Ulangi dengan `python3 tests/client/benchmark.py build/phase-ui-host/irisctl`. Angka ini bukan latensi input atau render TUI. |
+
+Golden test grid, pengujian UI saat disconnect/timeout native, dan budget render/input/idle CPU pada VM referensi masih terbuka. Timeline tidak mengisi interval yang tidak tercakup oleh halaman aktif. Bundle berupa direktori capture tersegel; export archive, trigger CLI, dan report belum tersedia.
 
 ## Verifikasi core dan daemon
 
@@ -22,7 +41,7 @@ Implementasi mencakup parser SAT 2.01, kontrak v1, impor transaksional ke SQLite
 | Impor dan recovery | Uji core pada host dan guest memeriksa checksum yang salah, symlink, konflik identitas, rollback setelah indeks event duplikat, dan pemulihan setelah penghentian paksa writer di tengah transaksi. |
 | IPC native | Klien dengan UID layanan membaca health. UID 65534 mendapat penolakan akses. Ketika daemon dijeda, klien menerima timeout setelah 1,06 detik. Permintaan berikutnya berhasil setelah daemon dilanjutkan. |
 
-Bukti guest lokal tersimpan di `build/qnx-validation/analysis-final-PLnoao/serial.log`. Database v1 menyimpan revisi untuk capture tersegel. Boot ID lintas capture, penyelarasan clock recorder dengan SAT, query IPC terpaginasikan untuk UI, dan benchmark satu juta event masih terbuka. [Pengujian core](../tests/analysis/core.cpp)
+Bukti guest lokal tersimpan di `build/qnx-validation/analysis-final-PLnoao/serial.log`. Database v1 menyimpan revisi untuk capture tersegel. Boot ID lintas capture dan penyelarasan clock recorder dengan SAT masih terbuka. [Pengujian core](../tests/analysis/core.cpp)
 
 ## Verifikasi recorder
 
